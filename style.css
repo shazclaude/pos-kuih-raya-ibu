@@ -192,3 +192,5 @@ details summary{cursor:pointer;color:var(--muted)}
 .prod .pi .ph{font-size:17px;padding:10px}
 .th.ph{font-size:10px;font-style:normal;font-family:var(--font);font-weight:800}
 .imgcell{display:flex;align-items:center;gap:6px}
+.paymeth.t3{grid-template-columns:repeat(3,1fr)} .paymeth.t3 button{padding:10px 6px;font-size:15px}
+.pill.gold{background:#F6E7BD;color:#6B4A00}

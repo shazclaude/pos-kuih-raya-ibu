@@ -23,6 +23,7 @@ Tiada server dan tiada yuran bulanan. Semua data disimpan dalam peranti kedai sa
 - **Pagi:** Stok → *Stok masuk* (bilangan bekas yang masuk kedai).
 - **Jual (walk-in):** tekan kuih → *Bayar* → Tunai (masukkan duit diterima, app kira baki) atau QR (masukkan 4 digit akhir no. rujukan). Harga combo dikira automatik.
 - **Order (hospital / WhatsApp / COD):** *Order baru* → tulis no. order (cth. H-001) pada slip → *Siap pek* (stok ditolak) → *Hantar / diambil* (kutip bayaran jika belum bayar).
+- **Order agent / borong:** *Order baru* → saluran *Agent* atau *Borong* (atau pilih *Jenis harga*). Harga ikut senarai agent (Krim RM20, Marun RM25, Premium RM30, min. 48 bekas) atau borong (Krim RM17, Marun RM20, min. 96 bekas), tanpa combo. Bawah minimum perlu tekan *Simpan juga* dan direkod dalam log audit. Harga dan minimum boleh diubah dalam Tetapan.
 - **Rosak / sampel:** Stok → *Rosak / sampel*.
 - **Malam:** Tutup → isi belanja kecil, kira duit ikut pecahan, (seminggu sekali) kira stok fizikal → *Simpan tutup kedai* → laporan dihantar ke WhatsApp owner → owner *sahkan* dengan PIN.
 - **Backup setiap malam:** Laporan → *Backup sekarang* → simpan fail ke WhatsApp / Google Drive owner.

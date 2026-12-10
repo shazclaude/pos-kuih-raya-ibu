@@ -14,7 +14,8 @@ const PREMIUM = ["Biscoff Cookies", "Nutella Cookies", "Button Cookies", "Pistac
   "Cranberry Oat", "Strawberry Matcha", "Suji Brunei", "Tart Bakul"];
 const SERIES = { K: 'Siri Krim', M: 'Siri Marun', P: 'Siri Premium' };
 const UNIT = { K: 'bekas', M: 'bekas', P: 'balang' };
-const SOURCES = { H: 'Hospital', W: 'WhatsApp', K: 'Kedai', L: 'Lain-lain' };
+const SOURCES = { H: 'Hospital', W: 'WhatsApp', K: 'Kedai', A: 'Agent', B: 'Borong', L: 'Lain-lain' };
+const TIERS = { runcit: 'Runcit', agent: 'Agent', borong: 'Borong' };
 const STATUS = { baru: 'Belum pek', dipek: 'Sedia hantar', selesai: 'Selesai', batal: 'Batal' };
 const MOVE = { masuk: 'Stok masuk', jual: 'Jualan', 'batal-jual': 'Batal jualan', order: 'Order dipek',
   'batal-order': 'Batal order', rosak: 'Rosak', sampel: 'Sampel / rasa', laras: 'Laras kiraan' };
@@ -28,6 +29,7 @@ function defaultSettings() {
   return {
     products: [...mk(KRIM, 'K', 2700), ...mk(MARUN, 'M', 3200), ...mk(PREMIUM, 'P', 3800)],
     combos: { c3: 9000, c4: 10000, c7: 20000, p2: 7000 },
+    tiers: { agent: { K: 2000, M: 2500, P: 3000, min: 48, minP: 12 }, borong: { K: 1700, M: 2000, P: 3000, min: 96, minP: 12 } },
     staff: [], float: 10000, ownerWa: '', shopWa: '016-956 6768', pinHash: '', lowStock: 5,
     setupDone: false, lastBackup: 0, printMethod: 'sistem', printWidth: 58, autoPrint: false,
   };
@@ -118,6 +120,7 @@ const int = v => { const n = parseInt(v, 10); return isFinite(n) ? n : 0; };
 const staff = () => localStorage.getItem(LS + 'staff') || (S.settings && S.settings.staff[0]) || 'Pekerja';
 const prod = id => S.settings.products.find(p => p.id === +id);
 const prods = () => S.settings.products;
+const tierUnit = (p, tier) => (!tier || tier === 'runcit' ? p.price : S.settings.tiers[tier][p.series]);
 /* Gambar kuih: gambar yang owner pilih, atau foto katalog untuk kod 1–26. Tiada gambar = petak berwarna dengan nama. */
 const prodImg = p => p.img || (p.id <= 26 && !p.noImg ? `img/${p.id}.jpg` : '');
 function initials(n) { const w = n.split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : n.slice(0, 2)).toUpperCase(); }
@@ -517,7 +520,7 @@ function orderCard(o) {
   if (o.tel) acts.push(`<a class="btn sm" href="${esc(waLink(o.tel, `Salam ${o.name}, ini Kuih Raya Ibu berkenaan order ${o.id}.`))}" target="_blank" rel="noopener">WhatsApp</a>`);
   acts.push(`<button class="btn sm" data-a="order-slip" data-id="${o.id}">Slip</button>`);
   if (o.status === 'baru' || o.status === 'dipek') acts.push(`<button class="btn sm bad" data-a="order-cancel" data-id="${o.id}">Batal</button>`);
-  return `<div class="item${o.status === 'batal' ? ' void' : ''}"><div class="hd"><b>${o.id}</b><span class="pill mut">${SOURCES[o.source]}</span>
+  return `<div class="item${o.status === 'batal' ? ' void' : ''}"><div class="hd"><b>${o.id}</b><span class="pill mut">${SOURCES[o.source]}</span>${o.tier && o.tier !== 'runcit' ? `<span class="pill gold">Harga ${TIERS[o.tier].toLowerCase()}</span>` : ''}
     <span class="pill ${stCls}">${STATUS[o.status]}</span><span class="grow"></span><span class="amt">${rm(o.total)}</span></div>
     <div><b>${esc(o.name)}</b>${o.tel ? ` · ${esc(o.tel)}` : ''}${o.place ? ` · ${esc(o.place)}` : ''}</div>
     <div class="small muted">${o.detail.map(d => `${d.pid} ${esc(prod(d.pid) ? prod(d.pid).name : '?')} ×${d.qty}`).join(' · ')}</div>
@@ -528,16 +531,18 @@ function orderCard(o) {
 function orderForm(o) {
   const edit = !!o; o = o || { source: 'H', name: '', tel: '', place: '', note: '', lines: [], useCombo: true };
   const cart = {}; for (const l of o.lines) cart[l.pid] = l.qty;
-  let useCombo = o.useCombo !== false, pq = '';
+  let useCombo = o.useCombo !== false, pq = '', tier = o.tier || 'runcit', warned = false;
   openModal(`${mhead(edit ? 'Edit ' + o.id : 'Order baru')}<div class="stack">
     <label class="f">Saluran<select class="i" id="oSrc" ${edit ? 'disabled' : ''}>${Object.entries(SOURCES).map(([k, v]) => `<option value="${k}"${o.source === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-    <div class="grid2"><label class="f">Nama pelanggan<input class="i" id="oName" value="${esc(o.name)}" autocomplete="off"></label>
+    <div class="grid2"><label class="f">Nama pelanggan / agent<input class="i" id="oName" value="${esc(o.name)}" autocomplete="off"></label>
     <label class="f">No. telefon<input class="i" id="oTel" inputmode="tel" value="${esc(o.tel)}"></label></div>
     <div class="grid2"><label class="f">No. wad / tempat COD<input class="i" id="oPlace" value="${esc(o.place)}"></label>
     <label class="f">Catatan<input class="i" id="oNote" value="${esc(o.note)}" placeholder="cth. no. slip, tarikh hantar"></label></div>
+    <div class="f">Jenis harga<div class="paymeth t3" id="oTier">${Object.entries(TIERS).map(([k, v]) => `<button type="button" data-t="${k}">${v}</button>`).join('')}</div></div>
+    <div class="note" id="oMin" hidden></div>
     <div class="search">${ICON_Q}<input class="i" id="pq" type="search" placeholder="Cari kuih" aria-label="Cari kuih"></div>
     <div class="pick" id="pick"></div>
-    <label class="toggle"><input type="checkbox" id="oCombo" ${useCombo ? 'checked' : ''}> Harga combo automatik</label>
+    <label class="toggle" id="oComboW"><input type="checkbox" id="oCombo" ${useCombo ? 'checked' : ''}> Harga combo automatik</label>
     <div class="tot" id="oTot"></div>
     ${edit ? '' : `<label class="f">Bayaran sekarang<select class="i" id="oPay"><option value="">Belum bayar (bayar masa hantar / ambil)</option>
       <option value="qr">Dah bayar penuh: QR / transfer</option><option value="tunai">Dah bayar penuh: tunai</option></select></label>
@@ -546,19 +551,39 @@ function orderForm(o) {
   const draw = () => {
     const st = stockMap();
     $('#pick').innerHTML = prods().filter(p => (p.active || cart[p.id]) && matchQ(p, pq)).map(p => `<div class="pr">${thumb(p)}
-      <span><b>${p.id}</b> ${esc(p.name)} <span class="muted small">${rm(p.price)} · stok ${st[p.id]}</span></span>
-      <span class="stepper"><button data-od="${p.id}" aria-label="Kurang">−</button><span>${cart[p.id] || 0}</span><button data-oi="${p.id}" aria-label="Tambah">+</button></span></div>`).join('');
-    const pr = priceLines(linesOf(cart), useCombo);
+      <span><b>${p.id}</b> ${esc(p.name)} <span class="muted small">${rm(tierUnit(p, tier))} · stok ${st[p.id]}</span></span>
+      <span class="stepper"><button data-od="${p.id}" aria-label="Kurang">−</button><input data-oq="${p.id}" inputmode="numeric" value="${cart[p.id] || 0}" aria-label="Bilangan ${esc(p.name)}"><button data-oi="${p.id}" aria-label="Tambah">+</button></span></div>`).join('');
+    drawTot();
+  };
+  const drawTot = () => {
+    document.querySelectorAll('#oTier [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === tier));
+    $('#oComboW').hidden = tier !== 'runcit';
+    const pr = priceOrder(), mn = $('#oMin');
+    if (tier === 'runcit') mn.hidden = true;
+    else {
+      const t = S.settings.tiers[tier], ls = linesOf(cart);
+      const km = ls.filter(l => prod(l.pid).series !== 'P').reduce((a, l) => a + l.qty, 0), pp = qtyOf(ls) - km;
+      const okKM = km === 0 || km >= t.min, okP = pp === 0 || pp >= t.minP;
+      mn.hidden = false; mn.className = 'note ' + (okKM && okP ? 'ok' : '');
+      mn.innerHTML = `Harga ${TIERS[tier].toLowerCase()}: Krim ${rm(t.K)} · Marun ${rm(t.M)} · Premium ${rm(t.P)}. Tiada combo.<br>
+        Minimum <b>${t.min} bekas</b> Krim + Marun (sekarang ${km})${pp ? ` · <b>${t.minP} balang</b> Premium (sekarang ${pp})` : ''}.`;
+    }
     $('#oTot').innerHTML = `<div class="r"><span>${qtyOf(linesOf(cart))} bekas</span><span>${rm(pr.regular)}</span></div>
       ${pr.saving ? `<div class="r save"><span>${esc(comboText(pr.combos))}</span><span>-${rm(pr.saving)}</span></div>` : ''}<div class="r big"><span>Jumlah</span><span>${rm(pr.total)}</span></div>`;
   };
+  const priceOrder = () => priceLines(linesOf(cart).map(l => ({ pid: l.pid, qty: l.qty, unit: tierUnit(prod(l.pid), tier) })), tier === 'runcit' && useCombo);
+  const resetWarn = () => { if (warned) { warned = false; $('#oSave').textContent = edit ? 'Simpan' : 'Simpan order'; } };
   draw();
+  $('#oTier').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tier = b.dataset.t; resetWarn(); draw(); } };
+  if (!edit) $('#oSrc').onchange = e => { const t = { A: 'agent', B: 'borong' }[e.target.value]; if (t) { tier = t; draw(); } };
   $('#pick').onclick = e => {
     const i = e.target.closest('[data-oi]'), d = e.target.closest('[data-od]');
     if (i) cart[i.dataset.oi] = (cart[i.dataset.oi] || 0) + 1;
     if (d) cart[d.dataset.od] = Math.max(0, (cart[d.dataset.od] || 0) - 1);
-    if (i || d) draw();
+    if (i || d) { resetWarn(); draw(); }
   };
+  $('#pick').oninput = e => { const q = e.target.closest('[data-oq]'); if (q) { cart[q.dataset.oq] = Math.max(0, int(q.value)); resetWarn(); drawTot(); } };
+  $('#pick').onfocusin = e => { if (e.target.matches('[data-oq]')) e.target.select(); };
   $('#pq').oninput = e => { pq = e.target.value; draw(); };
   $('#oCombo').onchange = e => { useCombo = e.target.checked; draw(); };
   if ($('#oPay')) $('#oPay').onchange = e => { $('#oRefW').hidden = e.target.value !== 'qr'; };
@@ -568,11 +593,20 @@ function orderForm(o) {
     if (!lines.length) return toast('Pilih sekurang-kurangnya satu kuih');
     const pay = $('#oPay') ? $('#oPay').value : '', ref = $('#oRef') ? $('#oRef').value.trim() : '';
     if (pay === 'qr' && ref.length < 4) return toast('Masukkan 4 digit no. rujukan');
-    const pr = priceLines(lines, useCombo);
-    const base = { name, tel: $('#oTel').value.trim(), place: $('#oPlace').value.trim(), note: $('#oNote').value.trim(),
+    if (tier !== 'runcit' && !warned) {
+      const t = S.settings.tiers[tier], km = lines.filter(l => prod(l.pid).series !== 'P').reduce((a, l) => a + l.qty, 0), pp = qtyOf(lines) - km;
+      if ((km && km < t.min) || (pp && pp < t.minP)) {
+        warned = true; $('#oSave').textContent = 'Simpan juga';
+        $('#oMin').className = 'note bad'; $('#oMin').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return toast(`Bawah minimum ${TIERS[tier].toLowerCase()}. Tekan "Simpan juga" jika owner dah setuju.`, 4000);
+      }
+    }
+    const pr = priceOrder();
+    const base = { name, tier, tel: $('#oTel').value.trim(), place: $('#oPlace').value.trim(), note: $('#oNote').value.trim(),
       lines: pr.detail.map(x => ({ pid: x.pid, qty: x.qty, unit: x.unit })), detail: pr.detail, combos: pr.combos,
-      regular: pr.regular, total: pr.total, useCombo };
+      regular: pr.regular, total: pr.total, useCombo: tier === 'runcit' && useCombo };
     $('#oSave').disabled = true;
+    if (warned) await audit('bawah-minimum', `${TIERS[tier]} ${qtyOf(lines)} bekas: ${name}`);
     if (edit) {
       if (paidOf(o) > pr.total) { $('#oSave').disabled = false; return toast('Jumlah baru kurang dari bayaran yang diterima'); }
       Object.assign(o, base); await add('orders', o); await audit('edit-order', `${o.id} ${rm(o.total)}`);
@@ -645,9 +679,10 @@ async function cancelOrder(id) {
 function orderDoc(o) {
   const W = PW(), line = '-'.repeat(W), paid = paidOf(o);
   const d = [[`ORDER ${o.id}`, 'h'], [`${SOURCES[o.source]} - ${fdt(o.ts)}`, 'c'], [line], [o.name, 'b']];
+  if (o.tier && o.tier !== 'runcit') d.push([`Harga ${TIERS[o.tier].toLowerCase()}`]);
   if (o.tel) d.push([`Tel: ${o.tel}`]); if (o.place) d.push([`Wad / COD: ${o.place}`]);
   d.push([line]);
-  for (const x of o.detail) d.push([lrW(`${x.pid} ${prod(x.pid) ? prod(x.pid).name : '?'}`, `x${x.qty}`)]);
+  for (const x of o.detail) d.push([`${x.pid} ${prod(x.pid) ? prod(x.pid).name : '?'}`], [lrW(`   ${x.qty} x ${rm(x.unit, 1)}`, rm(x.amount, 1))]);
   d.push([line], [lrW('Bil. bekas', String(qtyOf(o.lines)))]);
   if (o.regular !== o.total) d.push([lrW(comboText(o.combos), '-' + rm(o.regular - o.total))]);
   d.push([lrW('JUMLAH', rm(o.total)), 'b'], [paid >= o.total ? `DAH BAYAR ${rm(paid)}` : `KUTIP ${rm(o.total - paid)}`, 'h']);
@@ -845,8 +880,8 @@ function exportSales() {
   download(`jualan-${today()}.csv`, csv(rows));
 }
 function exportOrders() {
-  const rows = [['order', 'tarikh', 'saluran', 'nama', 'telefon', 'wad_cod', 'kuih', 'jumlah', 'dibayar', 'status', 'catatan']];
-  for (const o of S.orders) rows.push([o.id, o.day, SOURCES[o.source], o.name, o.tel, o.place, o.detail.map(d => `${d.pid}x${d.qty}`).join(' '), rm(o.total, 1), rm(paidOf(o), 1), STATUS[o.status], o.note]);
+  const rows = [['order', 'tarikh', 'saluran', 'jenis_harga', 'nama', 'telefon', 'wad_cod', 'kuih', 'jumlah', 'dibayar', 'status', 'catatan']];
+  for (const o of S.orders) rows.push([o.id, o.day, SOURCES[o.source], TIERS[o.tier || 'runcit'], o.name, o.tel, o.place, o.detail.map(d => `${d.pid}x${d.qty}`).join(' '), rm(o.total, 1), rm(paidOf(o), 1), STATUS[o.status], o.note]);
   download(`order-${today()}.csv`, csv(rows));
 }
 async function backup() {
@@ -905,6 +940,10 @@ function settingsModal() {
       <label class="f">Combo 4 (4 Siri Krim)<input class="i" id="cc4" inputmode="decimal" value="${rm(s.combos.c4, 1)}"></label>
       <label class="f">Combo 7 (7 campur Krim + Marun)<input class="i" id="cc7" inputmode="decimal" value="${rm(s.combos.c7, 1)}"></label>
       <label class="f">Premium beli 2<input class="i" id="cp2" inputmode="decimal" value="${rm(s.combos.p2, 1)}"></label></div>
+    <h3>Harga agent & borong (order)</h3>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th></th><th class="n">Krim</th><th class="n">Marun</th><th class="n">Premium</th><th class="n">Min. bekas</th><th class="n">Min. balang Premium</th></tr></thead><tbody>
+    ${['agent', 'borong'].map(t => `<tr><td><b>${TIERS[t]}</b></td>${['K', 'M', 'P', 'min', 'minP'].map(f => `<td class="n"><input class="i" style="width:74px;min-height:34px;padding:4px;text-align:right" inputmode="decimal" data-tier="${t}" data-f="${f}" value="${f.startsWith('min') ? s.tiers[t][f] : rm(s.tiers[t][f], 1)}" aria-label="${TIERS[t]} ${f}"></td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>
     <h3>Kuih & harga</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Kod</th><th>Gambar</th><th>Nama</th><th class="n">Harga (RM)</th><th>Jual</th></tr></thead><tbody>
     ${s.products.map(p => `<tr><td>${p.id}</td><td><div class="imgcell" id="ic${p.id}">${thumb(p)}<button class="btn sm" data-img="${p.id}" type="button">Tukar</button></div></td><td><input class="i" style="min-height:34px;padding:4px 8px" data-pn="${p.id}" value="${esc(p.name)}"></td>
       <td class="n"><input class="i" style="width:84px;min-height:34px;padding:4px;text-align:right" inputmode="decimal" data-pp="${p.id}" value="${rm(p.price, 1)}"></td>
@@ -955,6 +994,10 @@ function settingsModal() {
       if (ac !== p.active) changes.push(`${p.id} ${ac ? 'aktif' : 'tidak aktif'}`);
       Object.assign(p, { name: nm || p.name, price: pr > 0 ? pr : p.price, active: ac });
     }
+    document.querySelectorAll('[data-tier]').forEach(i => {
+      const t = i.dataset.tier, f = i.dataset.f, v = f.startsWith('min') ? int(i.value) : toSen(i.value);
+      if (v > 0 && v !== s.tiers[t][f]) { changes.push(`${t} ${f} ${f.startsWith('min') ? s.tiers[t][f] + '→' + v : rm(s.tiers[t][f]) + '→' + rm(v)}`); s.tiers[t][f] = v; }
+    });
     const cb = { c3: toSen($('#cc3').value), c4: toSen($('#cc4').value), c7: toSen($('#cc7').value), p2: toSen($('#cp2').value) };
     for (const k in cb) if (cb[k] > 0 && cb[k] !== s.combos[k]) { changes.push(`${k} ${rm(s.combos[k])}→${rm(cb[k])}`); s.combos[k] = cb[k]; }
     applyPrinter();
