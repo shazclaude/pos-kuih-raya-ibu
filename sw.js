@@ -1,7 +1,8 @@
 /* Service worker: simpan fail app dalam peranti supaya POS boleh dibuka tanpa internet. */
-const VERSION = 'kri-pos-v1';
+const VERSION = 'kri-pos-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'img/logo.svg',
+  ...Array.from({ length: 26 }, (_, i) => `img/${i + 1}.jpg`)];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

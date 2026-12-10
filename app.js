@@ -118,6 +118,13 @@ const int = v => { const n = parseInt(v, 10); return isFinite(n) ? n : 0; };
 const staff = () => localStorage.getItem(LS + 'staff') || (S.settings && S.settings.staff[0]) || 'Pekerja';
 const prod = id => S.settings.products.find(p => p.id === +id);
 const prods = () => S.settings.products;
+/* Gambar kuih: gambar yang owner pilih, atau foto katalog untuk kod 1–26. Tiada gambar = petak berwarna dengan nama. */
+const prodImg = p => p.img || (p.id <= 26 && !p.noImg ? `img/${p.id}.jpg` : '');
+function initials(n) { const w = n.split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : n.slice(0, 2)).toUpperCase(); }
+function thumb(p, cls = 'th') {
+  const src = prodImg(p);
+  return src ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy">` : `<span class="${cls} ph ${p.series}">${esc(cls === 'th' ? initials(p.name) : p.name)}</span>`;
+}
 function normTel(t) { let d = String(t || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '6' + d; return d; }
 const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 function waLink(tel, text) {
@@ -365,9 +372,10 @@ function renderProds() {
     const list = prods().filter(p => p.active && p.series === k && matchQ(p, ui.q)); if (!list.length) continue;
     const price = list[0].price;
     html += `<div class="series-h"><span class="dot${k}"></span>${SERIES[k]} <i>${rm(price)} se${UNIT[k]}</i></div><div class="prods">` +
-      list.map(p => `<button class="prod ${k}" data-a="add" data-id="${p.id}">${ui.cart[p.id] ? `<span class="q">${ui.cart[p.id]}</span>` : ''}
-        <span class="code">${p.id}</span><span class="nm">${esc(p.name)}</span>
-        <span class="pr"><b>${rm(p.price)}</b><span class="stk ${stkCls(st[p.id])}">Stok ${st[p.id]}</span></span></button>`).join('') + '</div>';
+      list.map(p => `<button class="prod ${k}${ui.cart[p.id] ? ' sel' : ''}" data-a="add" data-id="${p.id}"><span class="pi">${thumb(p, 'img')}</span>
+        <span class="code">${p.id}</span>${ui.cart[p.id] ? `<span class="q">${ui.cart[p.id]}</span>` : ''}
+        <span class="bd"><span class="nm">${esc(p.name)}</span>
+        <span class="pr"><b>${rm(p.price)}</b><span class="stk ${stkCls(st[p.id])}">Stok ${st[p.id]}</span></span></span></button>`).join('') + '</div>';
   }
   $('#prodsBox').innerHTML = html || '<p class="empty">Tiada kuih sepadan dengan carian.</p>';
 }
@@ -376,7 +384,7 @@ function renderCart() {
   const lines = linesOf(ui.cart), pr = priceLines(lines, ui.useCombo), n = qtyOf(lines);
   const box = $('#cartBox');
   if (box) box.innerHTML = `<div class="row"><h3 class="grow">Troli</h3>${n ? '<button class="btn ghost sm" data-a="cart-clear">Kosongkan</button>' : ''}</div>
-    ${n ? `<div class="cart-l">${pr.detail.map(d => { const p = prod(d.pid); return `<div class="cl"><div class="n">${d.pid} · ${esc(p.name)}<small>${rm(d.unit)} × ${d.qty} = ${rm(d.amount)}</small></div>
+    ${n ? `<div class="cart-l">${pr.detail.map(d => { const p = prod(d.pid); return `<div class="cl">${thumb(p)}<div class="n">${d.pid} · ${esc(p.name)}<small>${rm(d.unit)} × ${d.qty} = ${rm(d.amount)}</small></div>
       <div class="stepper"><button data-a="dec" data-id="${d.pid}" aria-label="Kurang">−</button><span>${d.qty}</span><button data-a="add" data-id="${d.pid}" aria-label="Tambah">+</button></div></div>`; }).join('')}</div>
     <label class="toggle"><input type="checkbox" data-in="useCombo" ${ui.useCombo ? 'checked' : ''}> Harga combo automatik</label>
     <div class="tot"><div class="r"><span>${n} bekas</span><span>${rm(pr.regular)}</span></div>
@@ -537,8 +545,8 @@ function orderForm(o) {
     </div><div class="mf"><button class="btn" data-a="close">Batal</button><button class="btn pri" id="oSave">${edit ? 'Simpan' : 'Simpan order'}</button></div>`, { wide: true, lock: true });
   const draw = () => {
     const st = stockMap();
-    $('#pick').innerHTML = prods().filter(p => (p.active || cart[p.id]) && matchQ(p, pq)).map(p => `<div class="pr"><span class="c">${p.id}</span>
-      <span>${esc(p.name)} <span class="muted small">${rm(p.price)} · stok ${st[p.id]}</span></span>
+    $('#pick').innerHTML = prods().filter(p => (p.active || cart[p.id]) && matchQ(p, pq)).map(p => `<div class="pr">${thumb(p)}
+      <span><b>${p.id}</b> ${esc(p.name)} <span class="muted small">${rm(p.price)} · stok ${st[p.id]}</span></span>
       <span class="stepper"><button data-od="${p.id}" aria-label="Kurang">−</button><span>${cart[p.id] || 0}</span><button data-oi="${p.id}" aria-label="Tambah">+</button></span></div>`).join('');
     const pr = priceLines(linesOf(cart), useCombo);
     $('#oTot').innerHTML = `<div class="r"><span>${qtyOf(linesOf(cart))} bekas</span><span>${rm(pr.regular)}</span></div>
@@ -675,7 +683,7 @@ function qtyListModal(title, hint, okLabel, onSave, opts = {}) {
   const st = stockMap();
   openModal(`${mhead(title)}<p class="muted small">${hint}</p>
     ${opts.type ? `<label class="f" style="margin-bottom:10px">Jenis<select class="i" id="mvType"><option value="rosak">Rosak / pecah</option><option value="sampel">Sampel / rasa</option></select></label>` : ''}
-    <div class="pick">${prods().filter(p => p.active).map(p => `<div class="pr"><span class="c">${p.id}</span><span>${esc(p.name)} <span class="muted small">stok ${st[p.id]}</span></span>
+    <div class="pick">${prods().filter(p => p.active).map(p => `<div class="pr">${thumb(p)}<span><b>${p.id}</b> ${esc(p.name)} <span class="muted small">stok ${st[p.id]}</span></span>
       <input class="i" style="width:84px;min-height:38px;text-align:center" inputmode="numeric" data-qp="${p.id}" placeholder="${opts.placeholder || '0'}" aria-label="${esc(p.name)}"></div>`).join('')}</div>
     <label class="f" style="margin-top:10px">Catatan<input class="i" id="mvNote" placeholder="${opts.notePh || ''}"></label>
     <div class="mf"><button class="btn" data-a="close">Batal</button><button class="btn pri" id="mvOk">${okLabel}</button></div>`, { wide: true, lock: true });
@@ -863,6 +871,18 @@ async function restoreFile(file) {
   for (const s of STORES) if (s !== 'kv') { S[s] = (data[s] || []).sort(byTs); await Store.replaceAll(s, S[s]); }
   await audit('pulih-backup', `${fdt(data.exported)} · ${n} rekod`); toast('Data dipulihkan'); initStaff(); render(); refreshBadges();
 }
+function squareJpeg(file, size) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const m = Math.min(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = c.height = size;
+      c.getContext('2d').drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, size, size);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.8));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+    im.src = url;
+  });
+}
 function settingsModal() {
   const s = S.settings;
   openModal(`${mhead('Tetapan')}<div class="stack">
@@ -885,15 +905,27 @@ function settingsModal() {
       <label class="f">Combo 4 (4 Siri Krim)<input class="i" id="cc4" inputmode="decimal" value="${rm(s.combos.c4, 1)}"></label>
       <label class="f">Combo 7 (7 campur Krim + Marun)<input class="i" id="cc7" inputmode="decimal" value="${rm(s.combos.c7, 1)}"></label>
       <label class="f">Premium beli 2<input class="i" id="cp2" inputmode="decimal" value="${rm(s.combos.p2, 1)}"></label></div>
-    <h3>Kuih & harga</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Kod</th><th>Nama</th><th class="n">Harga (RM)</th><th>Jual</th></tr></thead><tbody>
-    ${s.products.map(p => `<tr><td>${p.id}</td><td><input class="i" style="min-height:34px;padding:4px 8px" data-pn="${p.id}" value="${esc(p.name)}"></td>
+    <h3>Kuih & harga</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Kod</th><th>Gambar</th><th>Nama</th><th class="n">Harga (RM)</th><th>Jual</th></tr></thead><tbody>
+    ${s.products.map(p => `<tr><td>${p.id}</td><td><div class="imgcell" id="ic${p.id}">${thumb(p)}<button class="btn sm" data-img="${p.id}" type="button">Tukar</button></div></td><td><input class="i" style="min-height:34px;padding:4px 8px" data-pn="${p.id}" value="${esc(p.name)}"></td>
       <td class="n"><input class="i" style="width:84px;min-height:34px;padding:4px;text-align:right" inputmode="decimal" data-pp="${p.id}" value="${rm(p.price, 1)}"></td>
       <td><input type="checkbox" data-pa="${p.id}" ${p.active ? 'checked' : ''} aria-label="Aktif"></td></tr>`).join('')}</tbody></table></div>
+    <input type="file" id="imgPick" accept="image/*" hidden>
+    <p class="small muted" style="margin:0">Tukar gambar: ambil foto kuih atau pilih dari galeri. Gambar disimpan dalam peranti ini dan masuk dalam backup.</p>
     <button class="btn sm" id="stAdd">+ Tambah kuih</button>
     <label class="f">Tukar PIN owner <span class="h">Kosongkan jika tak mahu tukar.</span><input class="i" id="stPin" type="password" inputmode="numeric" maxlength="8"></label>
     <details><summary class="small">Zon bahaya</summary><div class="note bad" style="margin-top:8px">Padam semua data jualan, order, stok dan tutup kedai dalam peranti ini. Buat backup dulu.
       <div class="row" style="margin-top:8px"><input class="i grow" id="wipeTxt" placeholder="Taip PADAM"><button class="btn bad" id="wipe">Padam semua</button></div></div></details>
     </div><div class="mf"><button class="btn" data-a="close">Batal</button><button class="btn pri" id="stSave">Simpan tetapan</button></div>`, { wide: true, lock: true });
+  let imgFor = null;
+  $('.sheet').addEventListener('click', e => { const b = e.target.closest('[data-img]'); if (b) { imgFor = +b.dataset.img; $('#imgPick').click(); } });
+  $('#imgPick').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f || !imgFor) return;
+    try {
+      const p = prod(imgFor); p.img = await squareJpeg(f, 240); p.noImg = false;
+      await saveSettings(); await audit('gambar-kuih', `${p.id} ${p.name}`);
+      $('#ic' + p.id).firstElementChild.outerHTML = thumb(p); toast('Gambar ditukar');
+    } catch (err) { toast('Gambar tidak dapat dibaca'); }
+  };
   $('#stAdd').onclick = async () => {
     const name = prompt('Nama kuih baru'); if (!name) return;
     const ser = (prompt('Siri: K (Krim), M (Marun) atau P (Premium)', 'M') || '').toUpperCase(); if (!SERIES[ser]) return toast('Siri tidak sah');

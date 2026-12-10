@@ -8,7 +8,8 @@ Tiada server dan tiada yuran bulanan. Semua data disimpan dalam peranti kedai sa
 |---|---|
 | `index.html` | Halaman app |
 | `app.js` | Semua logik: jualan, combo, order, stok, tutup kedai, laporan, backup |
-| `style.css` | Rupa (telefon, tablet, laptop; mod cerah dan gelap) |
+| `style.css` | Rupa (telefon, tablet, laptop; tema cerah Kuih Raya Ibu) |
+| `img/` | Gambar kuih (kod 1–26) dan logo |
 | `sw.js` | Simpan fail app dalam peranti supaya boleh dibuka tanpa internet |
 | `manifest.webmanifest`, `icons/` | Untuk pasang di skrin utama sebagai app |
 
@@ -35,6 +36,11 @@ Tetapan (PIN) → *Printer resit*. Pilih lebar kertas (58 mm atau 80 mm) dan car
 | **Dialog cetak** | Printer USB di laptop, AirPrint | Pasang driver printer dahulu. Dalam dialog cetak pilih saiz kertas 58/80 mm, margin *Tiada/None*. |
 
 Boleh pilih *Cetak resit automatik selepas bayaran*. Slip order dan laporan tutup kedai (dengan ruang tandatangan) juga boleh dicetak.
+
+## Gambar kuih
+Kod 1–26 guna foto katalog. Siri Premium (27–34) belum ada foto, jadi dipapar sebagai petak emas bertulis nama.
+Owner boleh tukar gambar mana-mana kuih: Tetapan (PIN) → *Kuih & harga* → *Tukar* → ambil foto atau pilih dari galeri.
+Gambar yang ditukar disimpan dalam peranti dan ikut sekali dalam backup.
 
 ## Kawalan
 - Jualan tidak boleh dipadam, hanya *dibatalkan dengan sebab*. Semua pembatalan masuk laporan malam dan log audit.
