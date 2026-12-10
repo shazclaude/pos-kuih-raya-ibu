@@ -1,0 +1,16 @@
+{
+  "name": "POS Kuih Raya Ibu",
+  "short_name": "POS KRI",
+  "description": "Sistem jualan, order dan stok kedai Kuih Raya Ibu. Berfungsi tanpa internet.",
+  "lang": "ms",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FBF6EE",
+  "theme_color": "#5B1A24",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
